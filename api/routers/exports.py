@@ -39,10 +39,10 @@ async def export_registrations(
         regs = [r for r in regs if r.get("attendanceStatus") == "Present"]
 
     xlsx_bytes = build_registrations_xlsx(title, regs)
-    filename = f"{title.replace(' ', '_')}_Registrations.xlsx"
+    filename = f"{title.replace(' ', '_')}_Registrations.csv"
     return Response(
         content=xlsx_bytes,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
@@ -66,9 +66,9 @@ async def export_od_attendance(
     ]
     home_college = os.getenv("VITE_HOME_COLLEGE_NAME", "")
     xlsx_bytes = build_od_attendance_xlsx(ev.get("name", "Event"), home_college, regs)
-    filename = f"{ev.get('name', 'Event').replace(' ', '_')}_OD_Attendance.xlsx"
+    filename = f"{ev.get('name', 'Event').replace(' ', '_')}_OD_Attendance.csv"
     return Response(
         content=xlsx_bytes,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
