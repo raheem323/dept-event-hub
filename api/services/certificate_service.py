@@ -2,10 +2,8 @@ import io
 import os
 from typing import Any, Dict
 
-import httpx
+import requests
 from PIL import Image, ImageDraw, ImageFont
-from reportlab.lib.utils import ImageReader
-from reportlab.pdfgen import canvas
 
 
 def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -21,7 +19,6 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 
 def _fit_text(draw: ImageDraw.ImageDraw, text: str, base_size: int, max_width: int):
-    """Auto-shrink font size slightly if a student has a very long name or college name."""
     size = max(12, int(base_size))
     font = _load_font(size)
     while size > 14:
@@ -43,7 +40,6 @@ def _make_qr_image(verify_url: str, box_px: int) -> Image.Image:
         qr_img = qr.make_image(fill_color="#09090B", back_color="white").convert("RGBA")
         return qr_img.resize((box_px, box_px), Image.Resampling.NEAREST)
     except ImportError:
-        # Clean fallback placeholder if qrcode is unavailable in local dev
         img = Image.new("RGBA", (box_px, box_px), (255, 255, 255, 255))
         d = ImageDraw.Draw(img)
         d.rectangle([2, 2, box_px - 3, box_px - 3], outline=(0, 0, 0, 255), width=3)
@@ -56,11 +52,6 @@ def generate_certificate_pdf(
     values: Dict[str, str],
     verify_url: str,
 ) -> bytes:
-    """
-    Stamp student details and Verification QR onto a blank Canva PNG template
-    using normalized percentage coordinates (0-100%) saved by the Visual Designer,
-    then wrap cleanly into a high-resolution PDF.
-    """
     base_img = Image.open(io.BytesIO(template_bytes)).convert("RGBA")
     width, height = base_img.size
     draw = ImageDraw.Draw(base_img)
@@ -96,23 +87,13 @@ def generate_certificate_pdf(
         draw_y = y - text_h // 2
         draw.text((draw_x, draw_y), text, fill=color, font=font)
 
-    # Convert stamped RGBA image to high-resolution single-page PDF
-    rgb_img = base_img.convert("RGB")
-    img_buf = io.BytesIO()
-    rgb_img.save(img_buf, format="PNG")
-    img_buf.seek(0)
-
     pdf_buf = io.BytesIO()
-    c = canvas.Canvas(pdf_buf, pagesize=(width, height))
-    c.drawImage(ImageReader(img_buf), 0, 0, width=width, height=height)
-    c.showPage()
-    c.save()
+    base_img.convert("RGB").save(pdf_buf, format="PDF", resolution=150.0)
     pdf_buf.seek(0)
     return pdf_buf.read()
 
 
 async def fetch_template_bytes(template_url: str) -> bytes:
-    async with httpx.AsyncClient(timeout=8.0) as client:
-        resp = await client.get(template_url)
-        resp.raise_for_status()
-        return resp.content
+    resp = requests.get(template_url, timeout=8)
+    resp.raise_for_status()
+    return resp.content
