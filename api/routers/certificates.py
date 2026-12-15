@@ -83,8 +83,8 @@ async def download_certificate(
     safe_name = reg.get("studentName", "certificate").replace(" ", "_")
     return Response(
         content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{safe_name}_Certificate.pdf"'},
+        media_type="text/html",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}_Certificate.html"'},
     )
 
 
