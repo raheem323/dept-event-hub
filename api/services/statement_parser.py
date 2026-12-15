@@ -4,7 +4,7 @@ import re
 from typing import Dict, List, Optional
 
 import openpyxl
-import pdfplumber
+from pypdf import PdfReader
 
 # Matches 12-digit numeric UPI UTRs (e.g., 434712345678)
 UTR_REGEX = re.compile(r"\b(\d{12})\b")
@@ -33,11 +33,14 @@ def parse_phonepe_or_bank_pdf(
     """
     transactions: Dict[str, Dict[str, object]] = {}
 
-    with pdfplumber.open(io.BytesIO(file_bytes), password=password or None) as pdf:
-        full_lines: List[str] = []
-        for page in pdf.pages:
-            text = page.extract_text() or ""
-            full_lines.extend(text.splitlines())
+   reader = PdfReader(io.BytesIO(file_bytes))
+    if reader.is_encrypted:
+        if not password or not reader.decrypt(password):
+            raise ValueError("PDF is password-protected. Please enter the correct PDF password.")
+    full_lines: List[str] = []
+    for page in reader.pages:
+        text = page.extract_text() or ""
+        full_lines.extend(text.splitlines())
 
     # PhonePe PDFs typically place Date/Party/CREDIT/Amount on the line immediately
     # before or on the same line as the 12-digit UTR No.
