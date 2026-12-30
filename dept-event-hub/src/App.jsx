@@ -8,6 +8,7 @@ import StudentDashboard from './pages/StudentDashboard';
 import CoordinatorDashboard from './pages/CoordinatorDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import VerifyCertificatePage from './pages/VerifyCertificatePage';
+import JudgePortalPage from './pages/JudgePortalPage';
 
 function DashboardRouter() {
   const { user, role, loading } = useAuth();
@@ -37,6 +38,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/verify/:certId" element={<VerifyCertificatePage />} />
+      <Route path="/judge/:eventId" element={<JudgePortalPage />} />
       <Route path="/*" element={<DashboardRouter />} />
     </Routes>
   );

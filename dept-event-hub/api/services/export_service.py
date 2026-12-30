@@ -163,3 +163,86 @@ def build_od_attendance_xlsx(
     wb.save(buf)
     buf.seek(0)
     return buf.read()
+
+
+def build_hackathon_master_xlsx(
+    event_name: str,
+    teams: List[Dict[str, Any]],
+    registrations: List[Dict[str, Any]],
+) -> bytes:
+    """One-click Master Hackathon Excel sheet with Team ID, members, links, judge scores, rank, and cert status."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Master Hackathon Sheet"
+
+    regs_by_team: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for r in registrations:
+        tid = r.get("teamId")
+        if tid:
+            regs_by_team[tid].append(r)
+
+    headers = [
+        "Rank",
+        "Team ID",
+        "Team Name",
+        "Members (Name - Roll No)",
+        "College",
+        "Problem Statement",
+        "Payment Status",
+        "Checked-In",
+        "Project Title",
+        "GitHub URL",
+        "PPT / Deck URL",
+        "Demo URL",
+        "Judges Scored",
+        "Average Score",
+        "Shortlisted",
+        "Award / Result",
+        "Certs Downloaded",
+    ]
+    ws.append(headers)
+    _style_header(ws, 1, len(headers))
+
+    sorted_teams = sorted(
+        teams,
+        key=lambda t: (-float(t.get("averageScore") or 0), t.get("teamNumber") or "T-99"),
+    )
+
+    for rank, t in enumerate(sorted_teams, 1):
+        tid = t.get("id") or t.get("teamId") or ""
+        t_regs = regs_by_team.get(tid, [])
+        members_str = "; ".join(
+            f"{r.get('studentName', '')} ({r.get('rollNumber', '') or 'N/A'})"
+            for r in t_regs
+        ) or t.get("leaderName", "")
+        college = (t_regs[0].get("collegeName", "") if t_regs else "")
+        pay_status = (t_regs[0].get("paymentStatus", "Confirmed") if t_regs else "Confirmed")
+        present_cnt = sum(1 for r in t_regs if r.get("attendanceStatus") == "Present")
+        certs_cnt = sum(1 for r in t_regs if r.get("certificateDownloaded"))
+        sub = t.get("submission") or {}
+
+        ws.append([
+            rank,
+            t.get("teamNumber", ""),
+            t.get("teamName", ""),
+            members_str,
+            college,
+            t.get("problemStatement", ""),
+            pay_status,
+            f"{present_cnt}/{len(t_regs)}" if t_regs else "0/0",
+            sub.get("projectTitle", "") or t.get("projectTitle", ""),
+            sub.get("githubUrl", ""),
+            sub.get("deckUrl", ""),
+            sub.get("demoUrl", ""),
+            int(t.get("judgeCount") or 0),
+            float(t.get("averageScore") or 0),
+            "Yes" if t.get("shortlisted") else "No",
+            t.get("resultStatus", "Participated"),
+            f"{certs_cnt}/{len(t_regs)}" if t_regs else "0/0",
+        ])
+
+    _autofit_columns(ws)
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf.read()

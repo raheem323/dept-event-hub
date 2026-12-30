@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 
 from api.auth import assert_event_access, require_roles
 from api.firebase_client import get_db
-from api.services.export_service import build_od_attendance_xlsx, build_registrations_xlsx
+from api.services.export_service import build_hackathon_master_xlsx, build_od_attendance_xlsx, build_registrations_xlsx
 
 router = APIRouter(prefix="/api/exports", tags=["exports"])
 
@@ -254,3 +254,33 @@ async def print_winners_sheet(
 </body>
 </html>"""
     return Response(content=page, media_type="text/html; charset=utf-8")
+
+
+@router.get("/hackathon-master")
+async def export_hackathon_master(
+    subEventId: str,
+    user: Dict[str, Any] = Depends(require_roles(["admin", "faculty"])),
+):
+    """Export one-click Master Hackathon Excel sheet (Teams, Members, Links, Judge Averages, Ranks, Certs)."""
+    db = get_db()
+    ev_snap = db.collection("subEvents").document(subEventId).get()
+    if not ev_snap.exists:
+        raise HTTPException(status_code=404, detail="Hackathon not found.")
+    ev = ev_snap.to_dict()
+    assert_event_access(user, ev)
+
+    teams = [
+        {"id": d.id, **d.to_dict()}
+        for d in db.collection("teams").where("subEventId", "==", subEventId).stream()
+    ]
+    regs = [
+        d.to_dict()
+        for d in db.collection("registrations").where("subEventId", "==", subEventId).stream()
+    ]
+    xlsx_bytes = build_hackathon_master_xlsx(ev.get("name", "Hackathon"), teams, regs)
+    filename = f"{ev.get('name', 'Hackathon').replace(' ', '_')}_Master_Sheet.xlsx"
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

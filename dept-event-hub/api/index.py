@@ -1,12 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routers import admin, certificates, checkin, exports, notifications, payments
+from api.routers import admin, certificates, checkin, exports, hackathon, notifications, payments
 
 app = FastAPI(
     title="DeptEventHub API",
-    version="1.0.0",
-    description="Real-time college department event management backend (Vercel Python FastAPI)",
+    version="2.0.0",
+    description="Real-time college department event & hackathon management backend (Vercel Python FastAPI)",
 )
 
 app.add_middleware(
@@ -23,6 +23,7 @@ app.include_router(notifications.router)
 app.include_router(checkin.router)
 app.include_router(certificates.router)
 app.include_router(exports.router)
+app.include_router(hackathon.router)
 
 
 @app.get("/api/health")

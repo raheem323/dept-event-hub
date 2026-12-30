@@ -1,21 +1,18 @@
 import React, { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, GraduationCap, KeyRound, Lock, ShieldCheck, UserCheck, UserCog, UserPlus } from 'lucide-react';
+import { ArrowLeft, KeyRound, Lock, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-const HOME_COLLEGE = import.meta.env.VITE_HOME_COLLEGE_NAME || 'Parvathaneni Brahmayya Siddhartha College of Arts & Science';
-
-const PORTALS = [
-  { id: 'student', label: 'Student', icon: GraduationCap, hint: 'Students can sign in or create their own account with a custom password.' },
-  { id: 'faculty', label: 'Faculty', icon: UserCog, hint: 'Sign in using the Faculty Coordinator Login ID & Password set by the Admin.' },
-  { id: 'volunteer', label: 'Volunteer', icon: UserCheck, hint: 'Sign in using the Student Volunteer Login ID & Password set by the Admin.' },
-  { id: 'admin', label: 'Admin', icon: ShieldCheck, hint: 'Department Admin Command Portal — full control over events, forms, rounds & accounts.' },
-];
+const HOME_COLLEGE =
+  import.meta.env.VITE_HOME_COLLEGE_NAME ||
+  'Parvathaneni Brahmayya Siddhartha College of Arts & Science';
+const DEPT_NAME =
+  import.meta.env.VITE_DEPARTMENT_NAME ||
+  'Department of Data Science and Artificial Intelligence';
 
 export default function LoginPage() {
   const { user, login, resetPassword, registerStudent } = useAuth();
-  const [portal, setPortal] = useState('student'); // student | faculty | volunteer | admin
-  const [mode, setMode] = useState('login'); // login | signup (student only)
+  const [mode, setMode] = useState('login'); // login (all roles auto-routed) | signup (students only)
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -27,7 +24,7 @@ export default function LoginPage() {
     collegeType: 'internal',
     customCollege: '',
     rollNumber: '',
-    department: 'DS',
+    department: 'DS & AI',
     year: '3rd Year',
     phone: '',
   });
@@ -35,14 +32,6 @@ export default function LoginPage() {
   if (user) return <Navigate to="/" replace />;
 
   const update = (k, v) => setForm((p) => ({ ...p, [k]: v }));
-  const activePortal = PORTALS.find((p) => p.id === portal) || PORTALS[0];
-
-  function selectPortal(id) {
-    setPortal(id);
-    if (id !== 'student') setMode('login');
-    setError('');
-    setInfo('');
-  }
 
   async function handleForgotPassword() {
     setError('');
@@ -54,7 +43,9 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await resetPassword(form.email);
-      setInfo(`Password reset link sent to ${form.email.trim().toLowerCase()}. Check your inbox (and Spam folder).`);
+      setInfo(
+        `Password reset link sent to ${form.email.trim().toLowerCase()}. Check your inbox (and Spam folder).`
+      );
     } catch (err) {
       setError(err.message.replace('Firebase: ', ''));
     } finally {
@@ -68,8 +59,8 @@ export default function LoginPage() {
     setInfo('');
     setBusy(true);
     try {
-      if (mode === 'login' || portal !== 'student') {
-        await login(form.email, form.password, portal);
+      if (mode === 'login') {
+        await login(form.email, form.password);
       } else {
         const isInternal = form.collegeType === 'internal';
         const collegeName = isInternal ? HOME_COLLEGE : form.customCollege.trim();
@@ -97,76 +88,63 @@ export default function LoginPage() {
     <div className="min-h-screen bg-obsidian flex items-center justify-center p-4">
       <div className="w-full max-w-md card p-6 sm:p-8 shadow-2xl">
         <div className="mb-4">
-          <Link to="/" className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-indigo-400 transition-colors">
-            <ArrowLeft className="w-3.5 h-3.5" /> Browse Events & Rules
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-indigo-400 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Browse Hackathons & Events
           </Link>
         </div>
 
         <div className="flex items-center gap-3 mb-5">
-          <div className="h-10 w-10 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center">
+          <div className="h-10 w-10 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5 text-indigo-400" />
           </div>
-          <div>
-            <h1 className="font-display font-bold text-lg text-white">DeptEventHub</h1>
-            <p className="text-xs text-zinc-400">
-              {import.meta.env.VITE_DEPARTMENT_NAME || 'Department of Data Science and Artificial Intelligence'}
-            </p>
+          <div className="min-w-0">
+            <h1 className="font-display font-bold text-lg text-white leading-tight">DeptEventHub</h1>
+            <p className="text-[11px] text-indigo-300 truncate">{DEPT_NAME}</p>
+            <p className="text-[10px] text-zinc-400 truncate">{HOME_COLLEGE}</p>
           </div>
         </div>
 
-        {/* Distinct Role Login Selector */}
-        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-obsidian border border-hairline mb-4">
-          {PORTALS.map((p) => {
-            const Icon = p.icon;
-            const active = portal === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => selectPortal(p.id)}
-                className={`py-2 px-1 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 transition-colors ${
-                  active
-                    ? 'bg-indigo-600 text-white shadow'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{p.label}</span>
-              </button>
-            );
-          })}
+        {/* Clean 2-tab toggle: Unified Sign In vs Student Sign Up */}
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-obsidian border border-hairline mb-4">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('login');
+              setError('');
+              setInfo('');
+            }}
+            className={`py-2 text-xs font-semibold rounded-md transition-colors ${
+              mode === 'login' ? 'bg-indigo-600 text-white shadow' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('signup');
+              setError('');
+              setInfo('');
+            }}
+            className={`py-2 text-xs font-semibold rounded-md transition-colors ${
+              mode === 'signup' ? 'bg-indigo-600 text-white shadow' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            Student Sign Up
+          </button>
         </div>
 
         <p className="text-[11px] text-zinc-400 bg-obsidian/80 border border-hairline rounded-lg px-3 py-2 mb-4">
-          {activePortal.hint}
+          {mode === 'login'
+            ? 'Students, Faculty Coordinators, Volunteers & Admin all sign in here — your dashboard opens automatically.'
+            : 'New students create an account here to register for Hackathons and Events.'}
         </p>
 
-        {/* Student-only Sign In / Create Account Toggle */}
-        {portal === 'student' && (
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-obsidian border border-hairline mb-5">
-            <button
-              type="button"
-              onClick={() => { setMode('login'); setError(''); setInfo(''); }}
-              className={`py-2 text-xs font-medium rounded-md transition-colors ${
-                mode === 'login' ? 'bg-elevated text-white' : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              Student Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMode('signup'); setError(''); setInfo(''); }}
-              className={`py-2 text-xs font-medium rounded-md transition-colors ${
-                mode === 'signup' ? 'bg-elevated text-white' : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              Create Account
-            </button>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          {portal === 'student' && mode === 'signup' && (
+          {mode === 'signup' && (
             <>
               <div>
                 <label className="text-xs text-zinc-400">Full Name (Printed on E-Certificates)</label>
@@ -258,15 +236,13 @@ export default function LoginPage() {
           )}
 
           <div>
-            <label className="text-xs text-zinc-400">
-              {portal === 'student' ? 'Student Email / Login ID' : `${activePortal.label} Login Email`}
-            </label>
+            <label className="text-xs text-zinc-400">Email Address</label>
             <input
               required
               type="email"
               value={form.email}
               onChange={(e) => update('email', e.target.value)}
-              placeholder={`${portal}@college.edu`}
+              placeholder="you@college.edu"
               className="input-dark mt-1"
             />
           </div>
@@ -274,7 +250,7 @@ export default function LoginPage() {
           <div>
             <div className="flex items-center justify-between">
               <label className="text-xs text-zinc-400">Password</label>
-              {(mode === 'login' || portal !== 'student') && (
+              {mode === 'login' && (
                 <button
                   type="button"
                   onClick={handleForgotPassword}
@@ -309,17 +285,13 @@ export default function LoginPage() {
           )}
 
           <button type="submit" disabled={busy} className="btn-primary w-full mt-2">
-            {portal === 'student' && mode === 'signup' ? (
-              <UserPlus className="w-4 h-4" />
-            ) : (
-              <Lock className="w-4 h-4" />
-            )}
+            {mode === 'signup' ? <UserPlus className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
             <span>
               {busy
                 ? 'Please wait...'
-                : portal === 'student' && mode === 'signup'
+                : mode === 'signup'
                 ? 'Create Student Account'
-                : `Sign In as ${activePortal.label}`}
+                : 'Sign In'}
             </span>
           </button>
         </form>

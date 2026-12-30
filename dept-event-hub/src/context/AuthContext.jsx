@@ -33,25 +33,10 @@ export function AuthProvider({ children }) {
     return unsub;
   }, []);
 
-  async function login(email, password, expectedRole = null) {
+  async function login(email, password) {
     const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
     const snap = await getDoc(doc(db, 'users', cred.user.uid));
     const data = snap.exists() ? snap.data() : { role: 'student', email: cred.user.email };
-    const actualRole = data.role || 'student';
-
-    if (expectedRole && actualRole !== expectedRole) {
-      await signOut(auth);
-      const labels = {
-        student: 'Student',
-        faculty: 'Faculty',
-        volunteer: 'Volunteer',
-        admin: 'Admin',
-      };
-      throw new Error(
-        `This account is registered as ${labels[actualRole] || actualRole}. Please switch to the "${labels[actualRole] || actualRole}" tab to sign in.`
-      );
-    }
-
     setProfile(data);
     return cred;
   }

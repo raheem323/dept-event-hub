@@ -103,6 +103,7 @@ async def register_for_event(
 
     team_id = None
     team_code = None
+    team_number = ""
     team_name = "Solo"
     is_paid = ev.get("feeType") == "Paid" and float(ev.get("feeAmount", 0) or 0) > 0
     fee_amount = float(ev.get("feeAmount", 0) or 0) if is_paid else 0.0
@@ -115,11 +116,14 @@ async def register_for_event(
             if not payload.teamName or not payload.teamName.strip():
                 raise HTTPException(status_code=400, detail="Team Name is required.")
             team_code = _generate_team_code()
+            existing_teams = list(db.collection("teams").where("subEventId", "==", payload.subEventId).stream())
+            team_number = f"T-{len(existing_teams) + 1:02d}"
             team_name = payload.teamName.strip()
             team_ref = db.collection("teams").document()
             team_id = team_ref.id
             team_ref.set({
                 "teamId": team_id,
+                "teamNumber": team_number,
                 "teamCode": team_code,
                 "teamName": team_name,
                 "subEventId": payload.subEventId,
@@ -151,6 +155,7 @@ async def register_for_event(
             if len(members) >= max_size:
                 raise HTTPException(status_code=400, detail="This team is already full.")
             team_id = team_doc.id
+            team_number = team_data.get("teamNumber", "")
             team_code = team_data["teamCode"]
             team_name = team_data["teamName"]
             members.append(user["uid"])
@@ -214,6 +219,7 @@ async def register_for_event(
         "year": profile.get("year", ""),
         "isInternal": is_internal,
         "teamId": team_id,
+        "teamNumber": team_number,
         "teamCode": team_code,
         "teamName": team_name,
         "projectTitle": (payload.projectTitle or "").strip(),

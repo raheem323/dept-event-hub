@@ -3,6 +3,7 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
   Award,
   Camera,
+  Cpu,
   Check,
   CheckCircle2,
   ClipboardList,
@@ -22,6 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiDownload, apiOpenHtml, apiRequest } from '../lib/api';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
+import HackathonWorkspaceModal from '../components/HackathonWorkspaceModal';
 import QRScannerModal from '../components/QRScannerModal';
 
 const DEFAULT_COLLEGE = 'Parvathaneni Brahmayya Siddhartha College of Arts & Science';
@@ -84,6 +86,7 @@ export default function CoordinatorDashboard() {
   });
 
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [hackModalOpen, setHackModalOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -392,6 +395,11 @@ export default function CoordinatorDashboard() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {currentEvent?.eventMode === 'hackathon' && (
+            <button onClick={() => setHackModalOpen(true)} className="btn-primary text-xs bg-amber-600 hover:bg-amber-500">
+              <Cpu className="w-4 h-4" /> Hackathon Workspace
+            </button>
+          )}
           <button onClick={() => setScannerOpen(true)} className="btn-primary text-xs">
             <Camera className="w-4 h-4" /> Scan QR Check-In
           </button>
@@ -1039,6 +1047,13 @@ export default function CoordinatorDashboard() {
         eventName={currentEvent?.name}
         onClose={() => setScannerOpen(false)}
       />
+
+      {hackModalOpen && currentEvent && (
+        <HackathonWorkspaceModal
+          event={currentEvent}
+          onClose={() => setHackModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

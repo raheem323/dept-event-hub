@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { Calendar, Clock, Eye, LogIn, MapPin, Megaphone, ShieldCheck, Ticket, Users } from 'lucide-react';
+import { Calendar, Clock, Cpu, Eye, LogIn, MapPin, Megaphone, ShieldCheck, Sparkles, Ticket, Users } from 'lucide-react';
 import { db } from '../firebase';
 import StatusBadge from '../components/StatusBadge';
 import EventDetailsModal from '../components/EventDetailsModal';
@@ -15,6 +15,7 @@ export default function PublicHomePage() {
   const [events, setEvents] = useState([]);
   const [broadcasts, setBroadcasts] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [modeTab, setModeTab] = useState('hackathon'); // hackathon | normal
   const [search, setSearch] = useState('');
 
   useEffect(() => {
@@ -44,8 +45,12 @@ export default function PublicHomePage() {
 
   const visibleFestIds = new Set(fests.map((f) => f.id));
   const activeFest = fests[0];
-  const visibleEvents = events.filter((ev) => {
-    if (ev.festId && !visibleFestIds.has(ev.festId)) return false;
+
+  const allVisible = events.filter((ev) => !ev.festId || visibleFestIds.has(ev.festId));
+  const hackathons = allVisible.filter((ev) => ev.eventMode === 'hackathon');
+  const normalEvents = allVisible.filter((ev) => ev.eventMode !== 'hackathon');
+
+  const activeList = (modeTab === 'hackathon' ? hackathons : normalEvents).filter((ev) => {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -87,11 +92,11 @@ export default function PublicHomePage() {
               {import.meta.env.VITE_HOME_COLLEGE_NAME || DEFAULT_COLLEGE}
             </p>
             <h2 className="font-display font-bold text-2xl sm:text-3xl text-white">
-              {activeFest ? activeFest.name : 'Department Events & Hackathons'}
+              {activeFest ? activeFest.name : 'Department Hackathons & Events'}
             </h2>
             <p className="text-sm text-zinc-400">
               {activeFest?.description ||
-                'Explore all active events, read complete rules and guidelines, and register online with instant digital passes.'}
+                'Explore active Hackathons and Department Events, view problem statements & rules, and register online with instant digital passes.'}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               {activeFest?.dateRange && (
@@ -109,7 +114,7 @@ export default function PublicHomePage() {
           </div>
           <div className="flex flex-wrap gap-2.5">
             <button onClick={() => navigate('/login')} className="btn-primary text-sm">
-              Student Login / Sign Up
+              Sign In / Student Sign Up
             </button>
           </div>
         </div>
@@ -128,25 +133,56 @@ export default function PublicHomePage() {
           </div>
         )}
 
+        {/* 2-Mode Toggle: Hackathons | Normal Events */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="font-display font-semibold text-lg text-white">
-            Active Events ({visibleEvents.length})
-          </h3>
+          <div className="inline-flex p-1 rounded-xl bg-surface border border-hairline w-fit">
+            <button
+              type="button"
+              onClick={() => setModeTab('hackathon')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                modeTab === 'hackathon'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Cpu className="w-3.5 h-3.5" /> Hackathons ({hackathons.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setModeTab('normal')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                modeTab === 'normal'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Normal Events ({normalEvents.length})
+            </button>
+          </div>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search events by name or category..."
+            placeholder={`Search ${modeTab === 'hackathon' ? 'hackathons' : 'events'}...`}
             className="input-dark sm:w-72 text-xs"
           />
         </div>
 
-        {visibleEvents.length === 0 ? (
+        {activeList.length === 0 ? (
           <div className="card p-10 text-center text-sm text-zinc-400">
-            No active events are visible right now. Check back soon or sign in as Admin.
+            No active {modeTab === 'hackathon' ? 'hackathons' : 'normal events'} are visible right now.
+            {modeTab === 'hackathon' && normalEvents.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setModeTab('normal')}
+                className="block mx-auto mt-3 text-xs text-indigo-400 hover:underline"
+              >
+                View {normalEvents.length} Normal Events →
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {visibleEvents.map((ev) => (
+            {activeList.map((ev) => (
               <div
                 key={ev.id}
                 onClick={() => setSelectedEvent(ev)}
@@ -155,9 +191,9 @@ export default function PublicHomePage() {
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-400">
-                      {ev.category || 'Event'}
+                      {ev.eventMode === 'hackathon' ? 'Hackathon' : ev.category || 'Event'}
                     </span>
-                    <StatusBadge status={ev.liveStatus || 'Scheduled'} />
+                    <StatusBadge status={ev.hackathonPhase || ev.liveStatus || 'Scheduled'} />
                   </div>
                   <h4 className="font-display font-bold text-lg text-white">{ev.name}</h4>
                   <p className="text-xs text-zinc-400 line-clamp-3">
@@ -171,6 +207,11 @@ export default function PublicHomePage() {
                       {ev.participationType === 'Team' ? `Team (${ev.minTeamSize || 2}-${ev.maxTeamSize || 4})` : 'Solo'}
                     </span>
                   </div>
+                  {ev.eventMode === 'hackathon' && (ev.problemStatements || []).length > 0 && (
+                    <p className="text-[11px] text-emerald-300">
+                      {(ev.problemStatements || []).length} Problem Statements available
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-hairline">
@@ -179,7 +220,10 @@ export default function PublicHomePage() {
                   </span>
                   <button
                     type="button"
-                    onClick={(e) => { e.stopPropagation(); setSelectedEvent(ev); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedEvent(ev);
+                    }}
                     className="btn-secondary text-xs py-1.5 px-3"
                   >
                     <Eye className="w-3.5 h-3.5" />

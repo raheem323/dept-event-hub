@@ -4,6 +4,8 @@ import {
   Archive,
   Award,
   BarChart3,
+  Copy,
+  Cpu,
   Edit3,
   Eraser,
   Eye,
@@ -30,6 +32,7 @@ import { apiDownload, apiOpenHtml, apiRequest } from '../lib/api';
 import { uploadToCloudinary } from '../lib/cloudinary';
 import CertificateDesigner from '../components/CertificateDesigner';
 import ConfirmModal from '../components/ConfirmModal';
+import HackathonWorkspaceModal from '../components/HackathonWorkspaceModal';
 import StatusBadge from '../components/StatusBadge';
 import CoordinatorDashboard from './CoordinatorDashboard';
 
@@ -51,6 +54,7 @@ const EMPTY_FEST_FORM = {
 const EMPTY_EVENT_FORM = {
   festId: '',
   name: '',
+  eventMode: 'hackathon',
   category: 'Technical',
   description: '',
   rules: '',
@@ -111,6 +115,9 @@ export default function AdminDashboard() {
 
   // Admin Full Event Inspector Modal
   const [inspectorModal, setInspectorModal] = useState({ open: false, loading: false, data: null });
+  const [hackathonWorkspaceEvent, setHackathonWorkspaceEvent] = useState(null);
+  const [eventModeFilter, setEventModeFilter] = useState('all'); // all | hackathon | normal
+  const [credModal, setCredModal] = useState(null); // { title, fullName, email, password, role }
 
   // Edit User Modal state
   const [editingUser, setEditingUser] = useState(null);
@@ -320,6 +327,7 @@ export default function AdminDashboard() {
     setEventForm({
       festId: ev.festId || fests[0]?.id || '',
       name: ev.name || '',
+      eventMode: ev.eventMode || 'normal',
       category: ev.category || 'Technical',
       description: ev.description || '',
       rules: ev.rules || '',
@@ -371,7 +379,8 @@ export default function AdminDashboard() {
     const payload = {
       festId: eventForm.festId,
       name: eventForm.name.trim(),
-      category: eventForm.category.trim() || 'Technical',
+      eventMode: eventForm.eventMode || 'normal',
+      category: eventForm.category.trim() || (eventForm.eventMode === 'hackathon' ? 'Hackathon' : 'Technical'),
       description: eventForm.description.trim(),
       rules: eventForm.rules.trim(),
       eligibility: eventForm.eligibility.trim(),
@@ -514,6 +523,7 @@ export default function AdminDashboard() {
         body: staffAccountForm,
       });
       setNotice(`Created ${res.role} account for ${res.fullName} (${res.email}).`);
+      setCredModal({ title: 'Coordinator Account Created', fullName: res.fullName, email: res.email, password: staffAccountForm.password, role: res.role });
       setStaffAccountForm({
         fullName: '',
         email: '',
@@ -570,6 +580,7 @@ export default function AdminDashboard() {
         body: { uid, newPassword: resetNewPwd },
       });
       setNotice(`Password updated for ${res.email}.`);
+      setCredModal({ title: 'New Password Set', fullName: '', email: res.email, password: resetNewPwd, role: 'staff' });
       setResetTargetUid('');
       setResetNewPwd('');
     } catch (err) {
@@ -775,7 +786,7 @@ export default function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
-                  {subEvents.map((ev) => (
+                  {subEvents.filter((ev) => eventModeFilter === 'all' || (eventModeFilter === 'hackathon' ? ev.eventMode === 'hackathon' : ev.eventMode !== 'hackathon')).map((ev) => (
                     <tr key={ev.id}>
                       <td className="py-2.5 pr-3">
                         <p className="font-semibold text-white">{ev.name}</p>
@@ -978,6 +989,22 @@ export default function AdminDashboard() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select
+                  value={eventForm.eventMode || 'hackathon'}
+                  onChange={(e) => {
+                    const m = e.target.value;
+                    setEventForm((p) => ({
+                      ...p,
+                      eventMode: m,
+                      participationType: m === 'hackathon' ? 'Team' : p.participationType,
+                      category: m === 'hackathon' ? 'Hackathon' : p.category,
+                    }));
+                  }}
+                  className="input-dark text-xs border-indigo-500/50"
+                >
+                  <option value="hackathon">Mode: Hackathon (4-Step Hub, Problems, Submissions &amp; Judge PIN)</option>
+                  <option value="normal">Mode: Normal Event (Fest / Competition)</option>
+                </select>
                 <select required value={eventForm.festId} onChange={(e) => setEventForm((p) => ({ ...p, festId: e.target.value }))} className="input-dark text-xs">
                   <option value="">Select Parent Fest</option>
                   {fests.map((f) => (<option key={f.id} value={f.id}>{f.name}</option>))}
@@ -1137,9 +1164,23 @@ export default function AdminDashboard() {
 
           {/* MANAGE EXISTING SUB-EVENTS (FULL DETAILS, HIDE/SHOW, CLEAR USER DATA, EDIT, DELETE) */}
           <div className="card p-5 space-y-4">
-            <h3 className="font-display font-semibold text-white text-sm">
-              Manage Existing Sub-Events ({subEvents.length})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display font-semibold text-white text-sm">
+                Manage Hackathons &amp; Events ({subEvents.length})
+              </h3>
+              <div className="flex gap-1">
+                {[['all', 'All'], ['hackathon', 'Hackathons'], ['normal', 'Normal Events']].map(([val, lbl]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setEventModeFilter(val)}
+                    className={eventModeFilter === val ? 'btn-primary !py-1 !px-2.5 text-[11px]' : 'btn-secondary !py-1 !px-2.5 text-[11px]'}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
             {subEvents.length === 0 ? (
               <p className="text-xs text-zinc-500">No sub-events created yet.</p>
             ) : (
@@ -1178,6 +1219,11 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 pt-2 border-t border-hairline">
+                      {ev.eventMode === 'hackathon' && (
+                        <button type="button" onClick={() => setHackathonWorkspaceEvent(ev)} className="btn-primary !py-1 !px-2.5 text-[11px] bg-amber-600 hover:bg-amber-500">
+                          <Cpu className="w-3 h-3" /> Manage Hackathon
+                        </button>
+                      )}
                       <button type="button" onClick={() => openEventInspector(ev.id)} className="btn-primary !py-1 !px-2 text-[11px]">
                         <Eye className="w-3 h-3" /> Details
                       </button>
@@ -1363,7 +1409,8 @@ export default function AdminDashboard() {
                       <td className="py-2.5 text-right">
                         {resetTargetUid === u.uid ? (
                           <div className="inline-flex items-center gap-1.5">
-                            <input type="text" value={resetNewPwd} onChange={(e) => setResetNewPwd(e.target.value)} placeholder="New password (6+)" className="input-dark !py-1 !px-2 !w-36 text-xs font-mono" />
+                            <input type="text" value={resetNewPwd} onChange={(e) => setResetNewPwd(e.target.value)} placeholder="New password (6+)" className="input-dark !py-1 !px-2 !w-32 text-xs font-mono" />
+                            <button type="button" onClick={() => setResetNewPwd('PBSC' + Math.floor(1000 + Math.random() * 9000))} className="btn-secondary !py-1 !px-2 text-[11px]" title="Generate random password">Gen</button>
                             <button onClick={() => handleResetPassword(u.uid)} className="btn-success !py-1 !px-2 text-[11px]">Save</button>
                             <button onClick={() => { setResetTargetUid(''); setResetNewPwd(''); }} className="btn-secondary !py-1 !px-2 text-[11px]">Cancel</button>
                           </div>
@@ -1599,6 +1646,54 @@ export default function AdminDashboard() {
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmAction({ open: false, type: '', id: '', label: '' })}
       />
+
+      {hackathonWorkspaceEvent && (
+        <HackathonWorkspaceModal
+          event={hackathonWorkspaceEvent}
+          onClose={() => setHackathonWorkspaceEvent(null)}
+        />
+      )}
+
+      {credModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="card w-full max-w-md p-6 space-y-4 shadow-2xl border-emerald-500/40">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display font-bold text-base text-white">{credModal.title}</h3>
+              <button onClick={() => setCredModal(null)} className="text-zinc-400 hover:text-white"><X className="w-4 h-4" /></button>
+            </div>
+            <p className="text-xs text-zinc-400">
+              Copy or share these login details now (passwords are not stored in plaintext for security; you can always set a new one anytime).
+            </p>
+            <div className="p-3.5 rounded-xl bg-obsidian border border-hairline space-y-1.5 text-xs font-mono">
+              {credModal.fullName && <p className="text-zinc-300">Name: <span className="text-white">{credModal.fullName}</span></p>}
+              <p className="text-zinc-300">Login URL: <span className="text-indigo-300">{window.location.origin}/login</span></p>
+              <p className="text-zinc-300">Email: <span className="text-white">{credModal.email}</span></p>
+              <p className="text-zinc-300">Password: <span className="text-emerald-300 font-bold">{credModal.password}</span></p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const txt = `DeptEventHub Login\nURL: ${window.location.origin}/login\nEmail: ${credModal.email}\nPassword: ${credModal.password}`;
+                  navigator.clipboard.writeText(txt);
+                  setNotice('Credentials copied to clipboard!');
+                }}
+                className="btn-secondary flex-1 text-xs"
+              >
+                <Copy className="w-3.5 h-3.5" /> Copy Details
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`*DeptEventHub Coordinator Login*\nURL: ${window.location.origin}/login\nEmail: ${credModal.email}\nPassword: ${credModal.password}`)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-primary flex-1 text-xs text-center"
+              >
+                <MessageCircle className="w-3.5 h-3.5" /> Share WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

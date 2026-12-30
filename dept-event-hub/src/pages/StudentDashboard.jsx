@@ -23,6 +23,7 @@ import { apiOpenHtml, apiRequest } from '../lib/api';
 import StatusBadge from '../components/StatusBadge';
 import EventPassModal from '../components/EventPassModal';
 import EventDetailsModal from '../components/EventDetailsModal';
+import StudentHackathonCard from '../components/StudentHackathonCard';
 
 export default function StudentDashboard() {
   const { user, profile, updateUserProfile } = useAuth();
@@ -58,6 +59,8 @@ export default function StudentDashboard() {
 
   const [regForm, setRegForm] = useState({
     mode: 'solo',
+    teammates: [],
+    problemStatement: '',
     teamName: '',
     teamCode: '',
     projectTitle: '',
@@ -136,6 +139,8 @@ export default function StudentDashboard() {
     setCopiedUpi(false);
     setRegForm({
       mode: ev.participationType === 'Team' ? 'create_team' : 'solo',
+      teammates: [],
+      problemStatement: '',
       teamName: '',
       teamCode: '',
       projectTitle: '',
@@ -223,7 +228,9 @@ export default function StudentDashboard() {
     setBusy(true);
     setFeedback({ type: '', text: '' });
     try {
-      const res = await apiRequest('/api/payments/register', {
+      const isHackTeam = selectedEvent.eventMode === 'hackathon' && regForm.mode === 'create_team';
+      const endpoint = isHackTeam ? '/api/hackathon/register-team' : '/api/payments/register';
+      const res = await apiRequest(endpoint, {
         method: 'POST',
         body: { subEventId: selectedEvent.id, ...regForm },
       });
@@ -338,6 +345,16 @@ export default function StudentDashboard() {
 
       {/* TAB 1: MY REGISTERED EVENTS */}
       {tab === 'my-events' && (
+        <div className="space-y-5">
+          {registrations
+            .filter((reg) => eventMap[reg.subEventId]?.eventMode === 'hackathon')
+            .map((reg) => (
+              <StudentHackathonCard
+                key={`hack-${reg.id}`}
+                event={eventMap[reg.subEventId]}
+                registration={reg}
+              />
+            ))}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {registrations.length === 0 ? (
             <div className="card p-8 col-span-full text-center text-sm text-zinc-400">
@@ -481,6 +498,7 @@ export default function StudentDashboard() {
               );
             })
           )}
+        </div>
         </div>
       )}
 
@@ -800,13 +818,79 @@ export default function StudentDashboard() {
                 </div>
 
                 {regForm.mode === 'create_team' ? (
-                  <input
-                    required
-                    value={regForm.teamName}
-                    onChange={(e) => setRegForm((p) => ({ ...p, teamName: e.target.value }))}
-                    placeholder="Enter Team Name"
-                    className="input-dark"
-                  />
+                  <div className="space-y-2.5">
+                    <input
+                      required
+                      value={regForm.teamName}
+                      onChange={(e) => setRegForm((p) => ({ ...p, teamName: e.target.value }))}
+                      placeholder="Enter Team Name"
+                      className="input-dark"
+                    />
+                    {selectedEvent.eventMode === 'hackathon' && (
+                      <div className="p-3 rounded-xl bg-obsidian border border-indigo-500/30 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <p className="text-[11px] font-semibold text-indigo-300">
+                            Add Teammates Now (Optional — Auto-Creates Their Passes &amp; E-Certs)
+                          </p>
+                          {(regForm.teammates || []).length < Math.max(0, (Number(selectedEvent.maxTeamSize) || 4) - 1) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRegForm((p) => ({
+                                  ...p,
+                                  teammates: [...(p.teammates || []), { fullName: '', rollNumber: '', email: '' }],
+                                }))
+                              }
+                              className="btn-secondary !py-1 !px-2 text-[11px]"
+                            >
+                              + Add Member
+                            </button>
+                          )}
+                        </div>
+                        {(regForm.teammates || []).map((m, idx) => (
+                          <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                            <input
+                              value={m.fullName}
+                              onChange={(e) =>
+                                setRegForm((p) => {
+                                  const next = [...(p.teammates || [])];
+                                  next[idx] = { ...next[idx], fullName: e.target.value };
+                                  return { ...p, teammates: next };
+                                })
+                              }
+                              placeholder={`Member ${idx + 2} Name`}
+                              className="input-dark text-xs py-1.5"
+                            />
+                            <input
+                              value={m.rollNumber}
+                              onChange={(e) =>
+                                setRegForm((p) => {
+                                  const next = [...(p.teammates || [])];
+                                  next[idx] = { ...next[idx], rollNumber: e.target.value };
+                                  return { ...p, teammates: next };
+                                })
+                              }
+                              placeholder="Roll No"
+                              className="input-dark text-xs py-1.5 font-mono"
+                            />
+                            <input
+                              type="email"
+                              value={m.email}
+                              onChange={(e) =>
+                                setRegForm((p) => {
+                                  const next = [...(p.teammates || [])];
+                                  next[idx] = { ...next[idx], email: e.target.value };
+                                  return { ...p, teammates: next };
+                                })
+                              }
+                              placeholder="Email (optional)"
+                              className="input-dark text-xs py-1.5"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <input
                     required
