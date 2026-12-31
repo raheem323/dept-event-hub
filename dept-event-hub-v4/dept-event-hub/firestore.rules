@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (request.auth.token.role == 'admin' || userRole() == 'admin');
+    }
+
+    function isFaculty() {
+      return isSignedIn() && (request.auth.token.role == 'faculty' || userRole() == 'faculty');
+    }
+
+    function isVolunteer() {
+      return isSignedIn() && (request.auth.token.role == 'volunteer' || userRole() == 'volunteer');
+    }
+
+    function isAssignedToEvent(eventId) {
+      let ev = get(/databases/$(database)/documents/subEvents/$(eventId)).data;
+      return request.auth.uid in ev.coordinatorIds || request.auth.uid in ev.volunteerIds;
+    }
+
+    // Users collection: students read/write own profile; Admin reads/manages all
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin() || isFaculty() || isVolunteer());
+      allow create: if isSignedIn() && request.auth.uid == uid && request.resource.data.role == 'student';
+      allow update: if isSignedIn() && (
+        (request.auth.uid == uid && request.resource.data.role == resource.data.role)
+        || isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Parent Fests (e.g. Neural Tornado 2026)
+    match /fests/{festId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Sub-Events (Coding & Decoding, Treasure Hunt, etc.)
+    match /subEvents/{eventId} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isFaculty() && request.auth.uid in resource.data.coordinatorIds);
+    }
+
+    // Fest-wide Announcements
+    match /broadcasts/{broadcastId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Coordinator Change Logs (read-only for Admin; written via Python Admin SDK)
+    match /changeLogs/{logId} {
+      allow read: if isAdmin() || isFaculty();
+      allow write: if false;
+    }
+
+    // Registrations (created & updated primarily via Python FastAPI for UTR uniqueness & security)
+    match /registrations/{regId} {
+      allow read: if isSignedIn() && (
+        resource.data.studentUid == request.auth.uid
+        || resource.data.studentEmail == request.auth.token.email
+        || isAdmin()
+        || (isFaculty() && isAssignedToEvent(resource.data.subEventId))
+        || (isVolunteer() && isAssignedToEvent(resource.data.subEventId))
+      );
+      allow write: if false; // Enforced through FastAPI backend for anti-fraud UTR checks
+    }
+
+    // Teams
+    match /teams/{teamId} {
+      allow read: if isSignedIn();
+      allow write: if false; // Managed via FastAPI backend
+    }
+
+    // Unique UTR Index (server-only)
+    match /usedUtrs/{utr} {
+      allow read, write: if false;
+    }
+
+    // Certificate Templates
+    match /certificateTemplates/{templateId} {
+      allow read: if isAdmin() || isFaculty();
+      allow write: if isAdmin();
+    }
+  }
+}

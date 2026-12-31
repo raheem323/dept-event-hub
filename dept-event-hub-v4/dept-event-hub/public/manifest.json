@@ -1,0 +1,9 @@
+{
+  "name": "DeptEventHub — Department Event Management",
+  "short_name": "DeptEventHub",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090B",
+  "theme_color": "#09090B",
+  "description": "Real-time college department event registration, live schedules, QR check-in, and e-certificates."
+}
